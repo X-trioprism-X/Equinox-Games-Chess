@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+    <meta charset="UTF-8">
+    <title>Equinox Games</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body, html { height: 100vh; width: 100vw; background: #000; overflow: hidden; }
+
+        #chess-cloak, #games-embed {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            border: none;
+        }
+        #games-embed { display: none; z-index: 20; }
+
+        /* Floating Pawn Button - Top Left Corner */
+        #pawn-btn {
+            position: fixed;
+            top: 25px;
+            left: 25px;
+            width: 52px;
+            height: 52px;
+            background: #111;
+            border: 3px solid #00d4cc;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            color: #00d4cc;
+            cursor: pointer;
+            z-index: 100000;
+            box-shadow: 0 0 20px #00d4cc;
+            transition: all 0.3s;
+        }
+        #pawn-btn:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 35px #00d4cc;
+        }
+
+        #auth-overlay {
+            position: fixed;
+            bottom: -100%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 520px;
+            background: rgba(8, 8, 28, 0.98);
+            border: 3px solid #00d4cc;
+            border-radius: 28px;
+            box-shadow: 0 0 60px #00d4cc, 0 0 130px rgba(0, 212, 204, 0.6);
+            padding: 40px 35px;
+            text-align: center;
+            z-index: 99999;
+            transition: all 0.8s cubic-bezier(0.23, 1, 0.32, 1);
+            display: none;
+        }
+        #auth-overlay.show {
+            bottom: 50%;
+            transform: translate(-50%, 50%);
+            display: block;
+        }
+
+        .neon-title {
+            color: #00d4cc;
+            text-shadow: 0 0 15px #00d4cc, 0 0 30px #00d4cc;
+            font-size: 1.35rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            margin-bottom: 25px;
+        }
+
+        #password-input {
+            width: 100%;
+            padding: 20px 24px;
+            font-size: 1.3rem;
+            background: #0a0a1f;
+            border: 3px solid #00d4cc;
+            border-radius: 16px;
+            color: white;
+            outline: none;
+        }
+        #password-input:focus {
+            box-shadow: 0 0 35px rgba(0, 212, 204, 0.9), inset 0 0 20px rgba(0, 212, 204, 0.5);
+        }
+        #password-input.error {
+            border-color: #ff3366;
+        }
+        #status { margin-top: 20px; min-height: 32px; font-size: 1.05rem; }
+    </style>
+</head>
+<body>
+
+    <!-- Chess Cloak -->
+    <iframe id="chess-cloak" src="https://x-trioprism-x.github.io/chess-page/" allowfullscreen></iframe>
+
+    <!-- Games Page -->
+    <iframe id="games-embed" src="https://x-trioprism-x.github.io/games-page/" allowfullscreen></iframe>
+
+    <!-- Floating Pawn Button - Top Left -->
+    <div id="pawn-btn" title="Switch to Chess">♟</div>
+
+    <!-- Auth Overlay -->
+    <div id="auth-overlay">
+        <div class="neon-title">State Authentication Key</div>
+        <input type="password" id="password-input" placeholder="Enter key..." autocomplete="off">
+        <div id="status"></div>
+    </div>
+
+<script>
+    let keySequence = [];
+    let lastKeyTime = 0;
+    const SEQUENCE_TIMEOUT = 2000;
+    let attempts = 3;
+    let isBlocked = false;
+
+    const dailyPasswords = {
+        monday: "kP7$mQ2!xN",
+        tuesday: "vR4#mT9!zX",
+        wednesday: "bJ5&wK2$qP",
+        thursday: "tN8#fG3$mK",
+        friday: "cX4!mY9#vR",
+        saturday: "hK2$wQ7!zN",
+        sunday: "jL8#fP3$vB"
+    };
+
+    function getDailyPassword() {
+        const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+        const today = days[new Date().getDay()];
+        return dailyPasswords[today] || "";
+    }
+
+    function showAuthBox() {
+        const overlay = document.getElementById('auth-overlay');
+        overlay.style.display = 'block';
+        setTimeout(() => overlay.classList.add('show'), 10);
+        document.getElementById('password-input').focus();
+    }
+
+    function hideAuthBox() {
+        const overlay = document.getElementById('auth-overlay');
+        overlay.classList.remove('show');
+        setTimeout(() => overlay.style.display = 'none', 800);
+    }
+
+    function checkPassword() {
+        const entered = document.getElementById('password-input').value.trim();
+        const correct = getDailyPassword();
+
+        if (entered === correct && correct !== "") {
+            document.getElementById('chess-cloak').style.display = 'none';
+            document.getElementById('games-embed').style.display = 'block';
+            document.getElementById('pawn-btn').style.display = 'flex';
+            hideAuthBox();
+        } else {
+            handleFailedAttempt();
+        }
+    }
+
+    function handleFailedAttempt() {
+        attempts--;
+        const input = document.getElementById('password-input');
+        const status = document.getElementById('status');
+        input.classList.add('error');
+
+        if (attempts > 0) {
+            status.innerHTML = `<span style="color:#ff3366;">Incorrect. ${attempts} attempt${attempts > 1 ? 's' : ''} remaining.</span>`;
+        } else {
+            status.innerHTML = `<span style="color:#ff3366;">All attempts exhausted.</span>`;
+            setTimeout(() => {
+                isBlocked = true;
+                localStorage.setItem('equinoxBlocked', 'true');
+                hideAuthBox();
+            }, 1400);
+        }
+        setTimeout(() => input.classList.remove('error'), 800);
+    }
+
+    // Secret code: 4367
+    document.addEventListener('keydown', (e) => {
+        if (isBlocked) return;
+        const now = Date.now();
+        if (now - lastKeyTime > SEQUENCE_TIMEOUT) keySequence = [];
+        lastKeyTime = now;
+
+        keySequence.push(e.key);
+        if (keySequence.length > 4) keySequence.shift();
+
+        if (keySequence.length === 4 &&
+            keySequence[0] === '4' &&
+            keySequence[1] === '3' &&
+            keySequence[2] === '6' &&
+            keySequence[3] === '7') {
+            
+            showAuthBox();
+            keySequence = [];
+        }
+    });
+
+    document.getElementById('password-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') checkPassword();
+    });
+
+    // Click outside to hide auth
+    document.addEventListener('click', (e) => {
+        const overlay = document.getElementById('auth-overlay');
+        if (overlay.style.display === 'block' && !overlay.contains(e.target)) {
+            hideAuthBox();
+        }
+    });
+
+    // Pawn button - switch back to chess
+    document.getElementById('pawn-btn').addEventListener('click', () => {
+        document.getElementById('games-embed').style.display = 'none';
+        document.getElementById('chess-cloak').style.display = 'block';
+        document.getElementById('pawn-btn').style.display = 'none';
+    });
+
+    window.onload = () => {};
+</script>
+</body>
+</html>
